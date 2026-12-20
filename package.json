@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "pnpm --dir ui test",
+    "test:operations": "node --test operations/ongaku.test.mts",
     "build": "pnpm --dir ui build"
   },
   "dependencies": {
