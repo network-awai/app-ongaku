@@ -23,10 +23,12 @@ jobs:
         run: pnpm --dir ui install --frozen-lockfile
       - name: Typecheck UI
         run: pnpm --dir ui run typecheck
-      - name: Unit tests
-        run: pnpm --dir ui test
       - name: Production build
         run: pnpm --dir ui run build
+      - name: Operations module test
+        run: node --test operations/ongaku.test.mts
+      - name: Unit tests
+        run: pnpm --dir ui test
       - name: Install OSDK dependencies
         run: pnpm --dir osdk install --frozen-lockfile
       - name: OSDK check
