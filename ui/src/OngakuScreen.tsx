@@ -29,9 +29,14 @@ import {
 } from "@ongaku/osdk";
 import { newId, nowIso, useAction, useAwai } from "./awai-osdk/osdk.js";
 import { publishThroughCanonicalConsent } from "./consent.js";
+import { describeError } from "./errors.js";
+import { createOngakuLibrarySource, type LibraryReadOutcome, type LibrarySource, type LibraryTotalTime } from "./library-source.js";
 
 export type ScreenState = "loading" | "empty" | "denied" | "error" | "stale" | "unknown";
-export interface OngakuScreenProps { forcedState?: ScreenState; }
+export interface OngakuScreenProps {
+  forcedState?: ScreenState;
+  librarySource?: LibrarySource;
+}
 
 type PlaylistObj = Osdk.Instance<Playlist>;
 type TrackObj = Osdk.Instance<Track>;
@@ -66,9 +71,19 @@ function trackDuration(ms: number | undefined): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function OngakuScreen({ forcedState }: OngakuScreenProps) {
+function formatTotalTime(total: LibraryTotalTime): string {
+  const wholeSeconds = Math.round(total.seconds);
+  const minutes = Math.floor(wholeSeconds / 60);
+  const seconds = String(wholeSeconds % 60).padStart(2, "0");
+  if (total.unknown > 0) {
+    return `合計 ${minutes}:${seconds}（判明 ${total.known} 曲 / 未確認 ${total.unknown} 曲は含めません）`;
+  }
+  return `合計 ${minutes}:${seconds}（${total.known} 曲）`;
+}
+
+export function OngakuScreen({ forcedState, librarySource }: OngakuScreenProps) {
   if (forcedState) return <OngakuStateView state={forcedState} />;
-  return <OngakuWorkspace />;
+  return <OngakuWorkspace librarySource={librarySource} />;
 }
 
 function OngakuStateView({ state }: { state: ScreenState }) {
@@ -90,11 +105,65 @@ function OngakuStateView({ state }: { state: ScreenState }) {
   );
 }
 
-function OngakuWorkspace() {
-  const { me } = useAwai();
+function DeviceLibraryCard({
+  outcome,
+  loading,
+  onLoad,
+}: {
+  outcome: LibraryReadOutcome | null;
+  loading: boolean;
+  onLoad: () => void;
+}) {
+  return (
+    <Card className="ongaku-device-library">
+      <div data-library-state={outcome?.state ?? "idle"}>
+        <Heading level={2}>端末の音楽ライブラリ</Heading>
+        <div className="ongaku-toolbar">
+          <Button variant="tonal" onClick={onLoad} disabled={loading}>端末のライブラリを読み込む</Button>
+        </div>
+        {outcome && !outcome.ok ? (
+          <>
+            <Status>{outcome.code}</Status>
+            <p>{describeError(outcome.code)}</p>
+          </>
+        ) : null}
+        {outcome && outcome.ok ? (
+          <>
+            <Status>{outcome.playback.state === "playback-denied" ? "playback-denied" : "granted"}</Status>
+            <p>{formatTotalTime(outcome.totalTime)}</p>
+            {outcome.playback.state === "playback-denied" ? (
+              <p data-playback-state="playback-denied">{describeError("AUDIO_OUTPUT_PLAYBACK_DENIED")}</p>
+            ) : (
+              <p data-playback-state="granted">音を出す許可があります。</p>
+            )}
+            {outcome.items.length === 0 ? (
+              <p>端末に音楽は見つかりませんでした。</p>
+            ) : (
+              <ul className="ongaku-list-items">
+                {outcome.items.map((item) => (
+                  <li key={item.id} data-sequence={item.attributes.sequence ?? ""}>
+                    <strong>{item.attributes.title}</strong>
+                    <span>{item.attributes.artist}</span>
+                    {item.attributes.album ? <span>{item.attributes.album}</span> : null}
+                    <span>{trackDuration(item.attributes.duration !== undefined ? item.attributes.duration * 1000 : undefined)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
+  const { engine, me } = useAwai();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [libraryOutcome, setLibraryOutcome] = useState<LibraryReadOutcome | null>(null);
+  const [libraryLoading, setLibraryLoading] = useState(false);
   const artists = useOsdkObjects(Artist, { pageSize: 200 });
   const albums = useOsdkObjects(Album, { pageSize: 200 });
   const tracks = useOsdkObjects(Track, { pageSize: 200 });
@@ -118,8 +187,19 @@ function OngakuWorkspace() {
   const revoke = useAction(revokeLibraryGrant);
   const play = useAction(startPlaybackSession);
   const canRead = (grants.data ?? []).some((item) => item.capability === "library-read" && item.isActive === true);
+  const canPlay = (grants.data ?? []).some((item) => item.capability === "audio-output" && item.isActive === true);
   const visibleTracks = (tracks.data ?? []).filter((track) => !needle || String(track.title ?? "").toLowerCase().includes(needle));
   const [notice, setNotice] = useState("");
+
+  async function loadDeviceLibrary() {
+    setLibraryLoading(true);
+    try {
+      const source = librarySource ?? createOngakuLibrarySource({ grants: engine.view, owner: me });
+      setLibraryOutcome(await source.read());
+    } finally {
+      setLibraryLoading(false);
+    }
+  }
 
   async function createPlaylistAction() {
     const playlistId = newId("playlist");
@@ -143,8 +223,8 @@ function OngakuWorkspace() {
     await grant.run({ ...actionMeta, grantId: newId("grant"), capability, grantedTo: me, grantedBy: me, isActive: true, createdAt: nowIso() }, `${capability === "library-read" ? "ライブラリを読む" : "音を出す"}許可しました。`);
   }
 
-  async function revokeCapability(grantId: string) {
-    await revoke.run({ ...actionMeta, grantId, capability: "library-read", grantedTo: me, grantedBy: me, isActive: false, createdAt: nowIso(), updatedAt: nowIso() }, "許可を取り消しました。");
+  async function revokeCapability(grantId: string, capability: string) {
+    await revoke.run({ ...actionMeta, grantId, capability, grantedTo: me, grantedBy: me, isActive: false, createdAt: nowIso(), updatedAt: nowIso() }, "許可を取り消しました。");
   }
 
   async function playTrack(track: TrackObj) {
@@ -171,6 +251,7 @@ function OngakuWorkspace() {
             <p>最初のアーティストやプレイリストを追加すると、ここに表示されます。</p>
             <ActionButton variant="primary" onClick={() => void createPlaylistAction()} disabled={create.isPending}>新しいプレイリストを作る</ActionButton>
           </Card>
+          <DeviceLibraryCard outcome={libraryOutcome} loading={libraryLoading} onLoad={() => void loadDeviceLibrary()} />
         </Stack>
       </Container>
     );
@@ -199,12 +280,13 @@ function OngakuWorkspace() {
           <Heading level={2}>ライブラリの許可</Heading>
           <div className="ongaku-toolbar">
             <Button variant={canRead ? "tonal" : "primary"} onClick={() => void grantCapability("library-read")}>ライブラリを読む</Button>
-            <Button variant="primary" onClick={() => void grantCapability("audio-output")}>音を出す</Button>
+            <Button variant={canPlay ? "tonal" : "primary"} onClick={() => void grantCapability("audio-output")}>音を出す</Button>
           </div>
           {(grants.data ?? []).filter((item) => item.isActive === true).map((item) => (
-            <Button key={item.grantId} variant="text" onClick={() => void revokeCapability(item.grantId)}>許可を取り消す</Button>
+            <Button key={item.grantId} variant="text" onClick={() => void revokeCapability(item.grantId, String(item.capability ?? "library-read"))}>許可を取り消す</Button>
           ))}
         </Card>
+        <DeviceLibraryCard outcome={libraryOutcome} loading={libraryLoading} onLoad={() => void loadDeviceLibrary()} />
         <div className="ongaku-layout">
           <Card className="ongaku-list">
             <Heading level={2}>プレイリスト</Heading>
