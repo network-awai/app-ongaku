@@ -5,7 +5,7 @@
   "app": {
     "appId": "network.awai.ongaku",
     "title": "Ongaku",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "A local music library on Palantir OSDK and Kotoba OaC. Songs, playlists, sessions and grants stay on this device; writes ask for operation-specific consent."
   },
   "screen": {
