@@ -14,9 +14,11 @@ export const sequenceKey = (disc: number, trackNo: number) => 1000 * disc + trac
 
 /** A capability is held while an active grant for it exists (any active grant of the owner). */
 export function hasCapability(v: StoreView, owner: unknown, capability: "library-read" | "audio-output"): boolean {
-  return v.list("LibraryGrant").some((g) => g.ownerHandle === owner && g.capability === capability && g.state === "active");
+  return v.list("LibraryGrant").some(
+    (g) => (owner === undefined || g.grantedTo === owner) && g.capability === capability && g.isActive === true,
+  );
 }
-const anyLibraryRead = (v: StoreView) => v.list("LibraryGrant").some((g) => g.capability === "library-read" && g.state === "active");
+const anyLibraryRead = (v: StoreView) => v.list("LibraryGrant").some((g) => g.capability === "library-read" && g.isActive === true);
 const needLibraryRead = (v: StoreView) => {
   if (!anyLibraryRead(v)) fail("LIBRARY_READ_NOT_GRANTED");
 };

@@ -20,7 +20,7 @@ export function createOngakuEngine(opts: { storage?: EngineConfig["storage"]; no
     displayName: "音楽",
     metadata: metadata as unknown as EngineConfig["metadata"],
     ir: ir as unknown as EngineConfig["ir"],
-    createStore: () => createOntologyStore(ir as never, RULES) as unknown as ReturnType<EngineConfig["createStore"]>,
+    createStore: () => createOntologyStore(ir as never, RULES, { upsert: ["revoke-library-grant"] }) as unknown as ReturnType<EngineConfig["createStore"]>,
     queries: QUERY_TYPES as unknown as EngineConfig["queries"],
     runQuery: runQuery as unknown as EngineConfig["runQuery"],
     storageKey: STORAGE_KEY,

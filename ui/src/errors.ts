@@ -1,7 +1,11 @@
 // Rule codes from osdk/domain-rules.mts, osdk/consent.mts and osdk/ontology-runtime.mts, in everyday Japanese.
 const TEXT: Record<string, string> = {
   LIBRARY_READ_NOT_GRANTED: "ライブラリを読む許可がありません。設定で許可してください。",
+  LIBRARY_READ_DENIED: "ライブラリを読む許可がありません。設定で許可してください。",
   AUDIO_OUTPUT_NOT_GRANTED: "音を出す許可がありません。設定で許可してください。",
+  AUDIO_OUTPUT_PLAYBACK_DENIED: "一覧は見られますが、音を出す許可がありません。設定で許可してください。",
+  BRIDGE_UNAVAILABLE: "この端末では音楽ライブラリを読み込むブリッジを利用できません。",
+  MALFORMED_CURSOR: "音楽ライブラリの応答が正しくないため表示できません。",
   ALREADY_GRANTED: "もう許可しています。",
   GRANT_NOT_ACTIVE: "この許可はもう取り消されています。",
   REVOKE_BEFORE_DELETE: "取り消してから記録を削除してください。",
