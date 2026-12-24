@@ -36,7 +36,7 @@ const open = (d: Device) => openJournal(STORAGE_KEY, d.local, d.invoke);
 const restart = async (d: Device) => createOngakuEngine(await open(d));
 
 /** The buttons are drawn again once the first load is done. */
-const ready = () => waitFor(() => expect(screen.queryByText("loading")).toBeNull());
+const ready = () => waitFor(() => expect(screen.queryByText("読み込んでいます。")).toBeNull());
 const SAVED = ["新しいプレイリスト"];
 const saved = (engine: Engine) => engine.view.list("Playlist").map((p) => p.name);
 const tap = async () => userEvent.click(await screen.findByRole("button", { name: "新しいプレイリストを作る" }));

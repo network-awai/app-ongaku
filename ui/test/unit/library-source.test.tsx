@@ -117,10 +117,10 @@ describe("UI LibrarySource seam", () => {
     const readSpy = vi.spyOn(source, "read");
     const user = userEvent.setup();
     renderWithLibrarySource(source);
-    await screen.findByText("empty");
+    await screen.findByText("音楽はまだありません。");
     await user.click(screen.getByRole("button", { name: "端末のライブラリを読み込む" }));
     expect(readSpy).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.getByText("playback-denied")).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector("[data-playback-state=playback-denied]")).not.toBeNull());
     expect(screen.getByText("So What")).toBeInTheDocument();
     expect(screen.getByText("Freddie Freeloader")).toBeInTheDocument();
     const listItems = document.querySelectorAll(".ongaku-device-library li");
@@ -180,13 +180,19 @@ describe("UI LibrarySource seam", () => {
       cleanup();
       const user = userEvent.setup();
       renderWithLibrarySource(tc.source);
-      await screen.findByText("empty");
+      await screen.findByText("音楽はまだありません。");
       await user.click(screen.getByRole("button", { name: "端末のライブラリを読み込む" }));
       await waitFor(() => {
         const card = document.querySelector(".ongaku-device-library [data-library-state]");
         expect(card?.getAttribute("data-library-state")).toBe(tc.expectedState);
       });
-      expect(screen.getByText(tc.expectedText)).toBeInTheDocument();
+      if (/^[A-Z_]+$/.test(tc.expectedText)) {
+        // A code is for the tests and the log, not for the person: it is an attribute, never text on the screen.
+        expect(document.querySelector(".ongaku-device-library [data-library-state]")?.getAttribute("data-library-code")).toBe(tc.expectedText);
+        expect(screen.queryByText(tc.expectedText)).toBeNull();
+      } else {
+        expect(screen.getByText(tc.expectedText)).toBeInTheDocument();
+      }
       expect(document.querySelectorAll(".ongaku-device-library li")).toHaveLength(0);
       if (tc.expectedState === "malformed-cursor") {
         expect(isMalformedCursor(await tc.source.read())).toBe(true);
@@ -197,9 +203,9 @@ describe("UI LibrarySource seam", () => {
   it("default screen fails closed with LIBRARY_READ_DENIED before grant and BRIDGE_UNAVAILABLE after grant", async () => {
     const user = userEvent.setup();
     const r = renderOngaku();
-    await screen.findByText("empty");
+    await screen.findByText("音楽はまだありません。");
     await user.click(screen.getByRole("button", { name: "端末のライブラリを読み込む" }));
-    await waitFor(() => expect(screen.getByText("LIBRARY_READ_DENIED")).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector("[data-library-code=LIBRARY_READ_DENIED]")).not.toBeNull());
     expect(document.querySelectorAll(".ongaku-device-library li")).toHaveLength(0);
 
     const granted = r.engine.execute("grant-library-access", {
@@ -215,7 +221,7 @@ describe("UI LibrarySource seam", () => {
     });
     expect(granted.ok).toBe(true);
     await user.click(screen.getByRole("button", { name: "端末のライブラリを読み込む" }));
-    await waitFor(() => expect(screen.getByText("BRIDGE_UNAVAILABLE")).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector("[data-library-code=BRIDGE_UNAVAILABLE]")).not.toBeNull());
     expect(document.querySelectorAll(".ongaku-device-library li")).toHaveLength(0);
   });
 });

@@ -86,13 +86,14 @@ export function OngakuScreen({ forcedState, librarySource }: OngakuScreenProps) 
   return <OngakuWorkspace librarySource={librarySource} />;
 }
 
+const visibilityText = (visibility: unknown): string => visibility === "public" ? "公開" : visibility === "unlisted" ? "リンクを知っている人だけ" : "非公開";
+
 function OngakuStateView({ state }: { state: ScreenState }) {
   const copy = STATE_COPY[state];
   return (
     <Container className="ongaku-shell" data-state={state}>
       <Stack>
         <Heading level={1}>音楽</Heading>
-        <Status>{state}</Status>
         <Card>
           <Heading level={2}>{copy.title}</Heading>
           <p>{copy.detail}</p>
@@ -116,20 +117,18 @@ function DeviceLibraryCard({
 }) {
   return (
     <Card className="ongaku-device-library">
-      <div data-library-state={outcome?.state ?? "idle"}>
+      <div data-library-state={outcome?.state ?? "idle"} data-library-code={outcome && !outcome.ok ? outcome.code : undefined}>
         <Heading level={2}>端末の音楽ライブラリ</Heading>
         <div className="ongaku-toolbar">
           <Button variant="tonal" onClick={onLoad} disabled={loading}>端末のライブラリを読み込む</Button>
         </div>
         {outcome && !outcome.ok ? (
           <>
-            <Status>{outcome.code}</Status>
             <p>{describeError(outcome.code)}</p>
           </>
         ) : null}
         {outcome && outcome.ok ? (
           <>
-            <Status>{outcome.playback.state === "playback-denied" ? "playback-denied" : "granted"}</Status>
             <p>{formatTotalTime(outcome.totalTime)}</p>
             {outcome.playback.state === "playback-denied" ? (
               <p data-playback-state="playback-denied">{describeError("AUDIO_OUTPUT_PLAYBACK_DENIED")}</p>
@@ -245,7 +244,6 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
       <Container className="ongaku-shell awai-native-host" data-state="empty">
         <Stack>
           <Heading level={1}>音楽</Heading>
-          <Status>empty</Status>
           <Card>
             <Heading level={2}>音楽はまだありません。</Heading>
             <p>最初のアーティストやプレイリストを追加すると、ここに表示されます。</p>
@@ -262,7 +260,7 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
     <Container className="ongaku-shell awai-native-host" data-state={state}>
       <Stack>
         <Heading level={1}>音楽</Heading>
-        <Status>{state}</Status>
+        {state === "loading" ? <Status>読み込んでいます。</Status> : null}
         {state === "unknown" || state === "stale" ? (
           <Card>
             <p>{state === "stale" ? "読み込み済みの内容は古い可能性があります。" : "値が未確認のため、件数や内容を表示しません。"}</p>
@@ -295,7 +293,7 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
               {visiblePlaylists.map((playlist) => (
                 <li key={playlist.playlistId}>
                   <button type="button" className="ongaku-list-row" aria-current={playlist.playlistId === selected?.playlistId ? "page" : undefined} onClick={() => setSelectedId(playlist.playlistId)}>
-                    <strong>{playlist.name}</strong><span>{String(playlist.visibility ?? "private")}</span>
+                    <strong>{playlist.name}</strong><span>{visibilityText(playlist.visibility)}</span>
                   </button>
                 </li>
               ))}
@@ -316,7 +314,7 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
             {selected ? (
               <>
                 <p>{selected.name}</p>
-                <p>{String(selected.visibility ?? "private")}</p>
+                <p>{visibilityText(selected.visibility)}</p>
                 <div className="ongaku-toolbar">
                   <Button variant="tonal" onClick={() => void publishPlaylist(selected)}>公開</Button>
                 </div>
