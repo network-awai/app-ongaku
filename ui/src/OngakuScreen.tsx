@@ -86,6 +86,7 @@ export function OngakuScreen({ forcedState, librarySource }: OngakuScreenProps) 
   return <OngakuWorkspace librarySource={librarySource} />;
 }
 
+const NEW_PLAYLIST = "新しいプレイリスト";
 const visibilityText = (visibility: unknown): string => visibility === "public" ? "公開" : visibility === "unlisted" ? "リンクを知っている人だけ" : "非公開";
 
 function OngakuStateView({ state }: { state: ScreenState }) {
@@ -161,6 +162,7 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [playlistName, setPlaylistName] = useState(NEW_PLAYLIST);
   const [libraryOutcome, setLibraryOutcome] = useState<LibraryReadOutcome | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const artists = useOsdkObjects(Artist, { pageSize: 200 });
@@ -202,8 +204,8 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
 
   async function createPlaylistAction() {
     const playlistId = newId("playlist");
-    const ok = await create.run({ ...actionMeta, playlistId, name: "新しいプレイリスト", visibility: "private", trackCount: 0, createdAt: nowIso() }, "プレイリストを作りました。");
-    if (ok) { setSelectedId(playlistId); setCreating(false); }
+    const ok = await create.run({ ...actionMeta, playlistId, name: playlistName.trim(), visibility: "private", trackCount: 0, createdAt: nowIso() }, "プレイリストを作りました。");
+    if (ok) { setSelectedId(playlistId); setCreating(false); setPlaylistName(NEW_PLAYLIST); }
   }
 
   async function addArtist() {
@@ -327,9 +329,9 @@ function OngakuWorkspace({ librarySource }: { librarySource?: LibrarySource }) {
       </Stack>
       <Dialog isOpen={creating} onOpenChange={setCreating} title="新しいプレイリスト" footer={<Button onClick={() => setCreating(false)}>閉じる</Button>}>
         <Field id="ongaku-new-playlist" label="プレイリスト名">
-          {({ id }) => <input {...({ id })} value="新しいプレイリスト" readOnly />}
+          {(attributes) => <input {...attributes} value={playlistName} maxLength={120} onFocus={(event) => event.target.select()} onChange={(event) => setPlaylistName(event.target.value)} />}
         </Field>
-        <ActionButton variant="primary" onClick={() => void createPlaylistAction()}>作る</ActionButton>
+        <ActionButton variant="primary" onClick={() => void createPlaylistAction()} disabled={create.isPending || !playlistName.trim()}>作る</ActionButton>
       </Dialog>
       <Navigation label="音楽の画面" current="library" items={[{ id: "library", label: "ライブラリ", href: "#library" }]} />
     </Container>
