@@ -13,7 +13,7 @@ export const STORAGE_KEY = "network.awai.ongaku:ontology-journal";
 /** The person using Ongaku on this device (an opaque handle). */
 export const ME = "watashi";
 
-export function createOngakuEngine(opts: { storage?: EngineConfig["storage"]; now?: () => Date } = {}) {
+export function createOngakuEngine(opts: { storage?: EngineConfig["storage"]; saveDurably?: EngineConfig["saveDurably"]; now?: () => Date } = {}) {
   return new LocalOntologyEngine({
     ontologyRid: ONTOLOGY_RID,
     ontologyApiName: ONTOLOGY_API_NAME,
@@ -25,6 +25,7 @@ export function createOngakuEngine(opts: { storage?: EngineConfig["storage"]; no
     runQuery: runQuery as unknown as EngineConfig["runQuery"],
     storageKey: STORAGE_KEY,
     storage: opts.storage,
+    saveDurably: opts.saveDurably,
     now: opts.now,
     describeError,
   });

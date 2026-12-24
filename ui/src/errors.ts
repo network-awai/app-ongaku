@@ -55,6 +55,7 @@ const TEXT: Record<string, string> = {
   DUPLICATE_PRIMARY_KEY: "同じものがすでにあります。",
   OBJECT_NOT_FOUND: "見つかりません。もう削除されたかもしれません。",
   "ADR-2608130100:EGRESS_REJECTED": "端末の外への送信はできません。",
+  JOURNAL_NOT_SAVED: "保存できませんでした。もう一度お試しください。",
 };
 
 export function describeError(code: string): string {
