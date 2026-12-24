@@ -18,7 +18,7 @@ export interface AppProps {
 }
 
 export function App({ client, engine, host, me, librarySource }: AppProps) {
-  useEffect(() => bind_native(document.documentElement), []);
+  useEffect(() => bind_native(document.documentElement, { tonal: ".awai-button--tonal", text: ".awai-button--text", skip: ".kotoba-client-consent,.ongaku-list-row" }), []);
   return (
     <OsdkThemeProvider defaultTheme="system">
       {client && engine && host && me ? (
