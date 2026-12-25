@@ -37,6 +37,22 @@ describe("OngakuScreen", () => {
     expect(r.engine.view.list("Playlist")[0]).toMatchObject({ visibility: "private" });
   });
 
+  it("gives a playlist the name that was typed, and refuses an empty one", async () => {
+    const r = renderOngaku();
+    const user = userEvent.setup();
+    await screen.findByText("音楽はまだありません。");
+    await user.click(await screen.findByRole("button", { name: "新しいプレイリストを作る" }));
+    await waitFor(() => expect(r.engine.view.list("Playlist")).toHaveLength(1));
+    await screen.findByRole("heading", { name: "プレイリスト" });
+    await user.click(await screen.findByRole("button", { name: "新しいプレイリストを作る" }));
+    const field = await screen.findByLabelText("プレイリスト名");
+    await user.clear(field);
+    expect(screen.getByRole("button", { name: "作る" })).toBeDisabled();
+    await user.type(field, "朝の曲");
+    await user.click(screen.getByRole("button", { name: "作る" }));
+    await waitFor(() => expect(r.engine.view.list("Playlist").map((p) => p.name)).toContain("朝の曲"));
+  });
+
   it("declares publication through the canonical runtime broker", () => {
     const operation = createPublishBroker(async () => ({ published: true })).operations[0] as { consent: string; endpoint: { "browser-action": string } };
     expect(PUBLISH_SELECTOR).toMatchObject({ capability: "awai.ongaku.publish", service: "user-selected-recipient", operation: "publish-playlist" });
